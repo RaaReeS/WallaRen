@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WallaRen · Panel de control</title>
+
+  <!-- Tipografía -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS por CDN (solo para desarrollo/uso local) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          colors: {
+            marca: {
+              50: '#ecfdf7', 100: '#d1faec', 200: '#a7f3da', 300: '#6ee7c2',
+              400: '#34d3a6', 500: '#13c1ac', 600: '#0ea594', 700: '#0f8476',
+              800: '#11695f', 900: '#11564f',
+            },
+          },
+          boxShadow: {
+            suave: '0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.06)',
+            elevada: '0 12px 32px -12px rgba(15,23,42,.22)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Iconos ligeros -->
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+    .tarjeta { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+    .tarjeta:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -14px rgba(15,23,42,.28); }
+    .tarjeta.seleccionada { border-color: #13c1ac; box-shadow: 0 0 0 3px rgba(19,193,172,.18); }
+    .barra-progreso { transition: width .6s ease; }
+    .sin-flechas::-webkit-outer-spin-button, .sin-flechas::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .sin-flechas { -moz-appearance: textfield; }
+    .scroll-fino::-webkit-scrollbar { width: 8px; }
+    .scroll-fino::-webkit-scrollbar-thumb { background: #334155; border-radius: 8px; }
+    .scroll-claro::-webkit-scrollbar { width: 8px; }
+    .scroll-claro::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    .campo {
+      width: 100%; border: 1px solid #e2e8f0; border-radius: .6rem; padding: .55rem .75rem;
+      font-size: .875rem; background: #fff; transition: border-color .15s, box-shadow .15s; outline: none;
+    }
+    .campo:focus { border-color: #13c1ac; box-shadow: 0 0 0 3px rgba(19,193,172,.18); }
+    .etiqueta { display: block; font-size: .75rem; font-weight: 600; color: #475569; margin-bottom: .35rem; }
+    /* Interruptor (toggle) */
+    .interruptor { position: relative; width: 2.25rem; height: 1.25rem; flex-shrink: 0; }
+    .interruptor input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .interruptor span { position: absolute; inset: 0; background: #cbd5e1; border-radius: 999px; transition: background .2s; cursor: pointer; }
+    .interruptor span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 1rem; height: 1rem; background: #fff; border-radius: 999px; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .interruptor input:checked + span { background: #13c1ac; }
+    .interruptor input:checked + span::after { transform: translateX(1rem); }
+    .interruptor input:focus-visible + span { box-shadow: 0 0 0 3px rgba(19,193,172,.3); }
+    /* Cajón lateral y diálogos */
+    #cajon { transition: transform .28s cubic-bezier(.22,1,.36,1); }
+    #cajon.cerrado { transform: translateX(100%); }
+    .velo { transition: opacity .2s ease; }
+    .velo.oculto { opacity: 0; pointer-events: none; }
+    .aviso { animation: entrada .25s ease; }
+    @keyframes entrada { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+    .pulso { animation: pulso 1.6s ease-in-out infinite; }
+    @keyframes pulso { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
+
+  <!-- ============================= CABECERA ============================= -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-marca-400 to-marca-700 text-white flex items-center justify-center shadow-suave">
+          <i data-lucide="refresh-ccw" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold leading-tight tracking-tight">WallaRen</h1>
+          <p class="text-slate-500 text-xs truncate hidden sm:block">Renovación automática de anuncios</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Estado global -->
+        <span id="chip-estado"
+              class="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> En reposo
+        </span>
+
+        <!-- Selector de cuenta de Wallapop -->
+        <div class="relative">
+          <button id="chip-cuenta" onclick="alternarMenuCuenta(event)"
+                  class="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-slate-200 hover:bg-slate-50 transition">
+            <span id="avatar-cuenta" class="w-7 h-7 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-xs font-bold">
+              <i data-lucide="user" class="w-4 h-4"></i>
+            </span>
+            <span id="chip-cuenta-texto" class="text-sm font-medium max-w-[10rem] truncate">Cargando…</span>
+            <span id="chip-cuenta-punto" class="hidden w-2 h-2 rounded-full bg-amber-500 pulso" title="Hay cuentas trabajando"></span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+          </button>
+
+          <div id="menu-cuenta"
+               class="hidden absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-elevada p-1.5 z-40">
+            <p class="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide font-semibold text-slate-400">Mis cuentas</p>
+            <div id="lista-cuentas" class="max-h-64 overflow-y-auto"></div>
+            <button onclick="cerrarMenuCuenta(); abrirDialogoCuenta()"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-marca-700 rounded-lg hover:bg-marca-50 text-left">
+              <i data-lucide="plus" class="w-4 h-4"></i> Añadir cuenta
+            </button>
+
+            <div id="acciones-cuenta" class="hidden border-t border-slate-100 mt-1.5 pt-1.5">
+              <p class="px-3 pb-1 text-[11px] uppercase tracking-wide font-semibold text-slate-400">
+                Esta cuenta · <span id="menu-cuenta-nombre" class="normal-case tracking-normal">—</span>
+              </p>
+              <button onclick="cerrarMenuCuenta(); refrescarCuenta()" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-slate-50 text-left">
+                <i data-lucide="refresh-cw" class="w-4 h-4 text-slate-500"></i> Actualizar anuncios
+              </button>
+              <button onclick="cerrarMenuCuenta(); iniciarSesion()" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-slate-50 text-left">
+                <i data-lucide="log-in" class="w-4 h-4 text-slate-500"></i> Iniciar sesión
+              </button>
+              <button onclick="cerrarMenuCuenta(); abrirDialogoCuenta(cuentaActual)" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-slate-50 text-left">
+                <i data-lucide="settings-2" class="w-4 h-4 text-slate-500"></i> Nombre y proxy
+              </button>
+              <button onclick="cerrarMenuCuenta(); cerrarSesionCuenta()" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-slate-50 text-left">
+                <i data-lucide="log-out" class="w-4 h-4 text-slate-500"></i> Cerrar sesión
+              </button>
+              <button onclick="cerrarMenuCuenta(); eliminarCuenta()" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg hover:bg-rose-50 text-rose-600 text-left">
+                <i data-lucide="trash-2" class="w-4 h-4"></i> Eliminar cuenta
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Aviso sin sesión -->
+  <div id="banner-sesion" class="hidden max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-3">
+      <div class="flex items-center gap-3 text-sm">
+        <i data-lucide="plug-zap" class="w-5 h-5 text-amber-600 shrink-0"></i>
+        <span id="banner-sesion-texto">Esta cuenta no tiene sesión iniciada. Inicia sesión para importar sus anuncios automáticamente.</span>
+      </div>
+      <button onclick="iniciarSesion()"
+              class="text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white px-3.5 py-1.5 rounded-lg flex items-center gap-1.5">
+        <i data-lucide="log-in" class="w-4 h-4"></i> Iniciar sesión
+      </button>
+    </div>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Sin ninguna cuenta todavía -->
+    <div id="sin-cuentas" class="hidden bg-white rounded-xl border border-dashed border-slate-300 text-center py-16 px-6">
+      <div class="w-14 h-14 rounded-2xl bg-marca-50 text-marca-600 flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="user-plus" class="w-7 h-7"></i>
+      </div>
+      <p class="font-semibold">Añade tu primera cuenta de Wallapop</p>
+      <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Cada cuenta tiene su propia sesión, sus anuncios y su propia hora de renovación semanal.</p>
+      <button onclick="abrirDialogoCuenta()" class="mt-5 text-sm font-semibold bg-marca-600 hover:bg-marca-700 text-white px-4 py-2 rounded-lg">Añadir cuenta</button>
+    </div>
+
+    <div id="contenido-cuenta" class="space-y-6">
+
+    <!-- ============================ MÉTRICAS ============================== -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-suave p-4 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-marca-50 text-marca-600 flex items-center justify-center"><i data-lucide="package" class="w-5 h-5"></i></div>
+        <div><p class="text-xs text-slate-500">Anuncios</p><p id="m-total" class="text-xl font-bold tabular-nums">0</p></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-suave p-4 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="circle-check" class="w-5 h-5"></i></div>
+        <div><p class="text-xs text-slate-500">En renovación automática</p><p id="m-activos" class="text-xl font-bold tabular-nums">0</p></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-suave p-4 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center"><i data-lucide="history" class="w-5 h-5"></i></div>
+        <div><p class="text-xs text-slate-500">Renovados esta semana</p><p id="m-recientes" class="text-xl font-bold tabular-nums">0</p></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-suave p-4 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="calendar-clock" class="w-5 h-5"></i></div>
+        <div class="min-w-0"><p class="text-xs text-slate-500">Próxima renovación</p><p id="m-proxima" class="text-sm font-bold truncate">Sin programar</p></div>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+
+      <!-- ============================ COLUMNA izquierda ================== -->
+      <section class="lg:col-span-2 space-y-4">
+
+        <!-- Barra de herramientas -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-suave p-3 flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-2 text-sm font-medium pl-1 cursor-pointer select-none">
+            <input type="checkbox" id="chk-todos" onchange="marcarTodos(this.checked)" class="w-4 h-4 accent-marca-600 rounded">
+            Todos
+          </label>
+          <span id="contador" class="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">0 seleccionados</span>
+
+          <div class="relative flex-1 min-w-[10rem]">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="buscador" oninput="pintarProductos()" placeholder="Buscar anuncio…"
+                   class="campo !pl-9 !py-2">
+          </div>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button onclick="abrirFormulario()"
+                    class="text-sm font-semibold px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i> <span class="hidden sm:inline">Nuevo producto</span>
+            </button>
+            <button onclick="renovarSeleccionados()" id="btn-renovar"
+                    class="bg-marca-600 hover:bg-marca-700 text-white text-sm font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-suave disabled:opacity-50 disabled:cursor-not-allowed">
+              <i data-lucide="rotate-cw" class="w-4 h-4"></i> Renovar seleccionados
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista de anuncios -->
+        <div id="lista-productos" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          <!-- Las tarjetas se generan con JavaScript -->
+        </div>
+
+        <div id="vacio" class="hidden bg-white rounded-xl border border-dashed border-slate-300 text-center py-14 px-6">
+          <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+            <i data-lucide="package-open" class="w-7 h-7"></i>
+          </div>
+          <p class="font-semibold">Todavía no hay anuncios</p>
+          <p class="text-sm text-slate-500 mt-1">Inicia sesión en Wallapop para importarlos o añade uno a mano.</p>
+          <div class="flex justify-center gap-2 mt-5">
+            <button onclick="iniciarSesion()" class="text-sm font-semibold bg-marca-600 hover:bg-marca-700 text-white px-4 py-2 rounded-lg">Iniciar sesión</button>
+            <button onclick="abrirFormulario()" class="text-sm font-semibold border border-slate-200 hover:bg-slate-50 px-4 py-2 rounded-lg">Nuevo producto</button>
+          </div>
+        </div>
+
+        <div id="sin-resultados" class="hidden text-center text-sm text-slate-500 py-10">
+          Ningún anuncio coincide con la búsqueda.
+        </div>
+      </section>
+
+      <!-- ============================ COLUMNA derecha ==================== -->
+      <aside class="space-y-4 lg:sticky lg:top-20">
+
+        <!-- Actividad / progreso -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-suave overflow-hidden">
+          <div class="px-5 pt-4 pb-3 flex items-center justify-between">
+            <h2 class="font-semibold text-sm flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4 text-slate-400"></i> Actividad
+            </h2>
+            <span id="actividad-chip" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">En reposo</span>
+          </div>
+
+          <div id="panel-progreso" class="hidden px-5 pb-3">
+            <div class="flex justify-between text-xs mb-1.5 gap-3">
+              <span id="progreso-texto" class="font-medium truncate">Renovando…</span>
+              <span id="progreso-numero" class="text-slate-500 tabular-nums shrink-0">0 / 0</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div id="barra-progreso" class="barra-progreso bg-gradient-to-r from-marca-400 to-marca-600 h-2 rounded-full" style="width:0%"></div>
+            </div>
+            <div class="flex items-center gap-2 mt-2.5">
+              <button id="btn-cancelar" onclick="cancelarRenovacion()"
+                      class="hidden inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">
+                <i data-lucide="square" class="w-3.5 h-3.5"></i> Cancelar renovación
+              </button>
+              <span id="cancelar-aviso" class="hidden text-[11px] font-semibold text-rose-600">
+                <i data-lucide="loader" class="w-3 h-3 inline-block animate-spin"></i>
+                Cancelando: el anuncio en curso termina y no sigue con el resto…
+              </span>
+            </div>
+            <div id="lista-errores" class="hidden mt-3 text-xs bg-rose-50 border border-rose-100 text-rose-700 rounded-lg p-2.5 space-y-1"></div>
+          </div>
+
+          <!-- Registro de eventos -->
+          <div id="registros"
+               class="scroll-fino h-48 overflow-y-auto text-[11px] leading-relaxed font-mono bg-slate-900 text-slate-300 px-4 py-3 space-y-0.5">
+            <div class="text-slate-500">Sin actividad todavía.</div>
+          </div>
+        </div>
+
+        <!-- Velocidad: pausa entre anuncios -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-suave p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold text-sm flex items-center gap-2">
+              <i data-lucide="gauge" class="w-4 h-4 text-slate-400"></i> Velocidad de renovación
+            </h2>
+            <span id="espera-chip" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">—</span>
+          </div>
+          <label class="etiqueta" for="sel-espera">Pausa entre anuncios</label>
+          <select id="sel-espera" class="campo" onchange="guardarEspera()">
+            <option value="turbo">Turbo · 0,5-1 min (riesgo de bloqueo)</option>
+            <option value="rapido" selected>Rápida · 1-2,5 min</option>
+            <option value="normal">Normal · 2-4 min</option>
+            <option value="prudente">Prudente · 3-8 min</option>
+          </select>
+          <p class="mt-2 text-[11px] text-slate-500 leading-relaxed">
+            La pausa se genera AL AZAR entre ambos extremos (no es un ritmo de robot). Se aplica a la renovación manual y a la programada, en todas las cuentas.
+          </p>
+        </div>
+
+        <!-- Programación semanal -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-suave p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-semibold text-sm flex items-center gap-2">
+              <i data-lucide="calendar-clock" class="w-4 h-4 text-slate-400 shrink-0"></i> Programación
+              <span id="prog-cuenta" class="font-normal text-slate-400 truncate max-w-[9rem]"></span>
+            </h2>
+            <span id="prog-chip" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Inactiva</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="etiqueta" for="sel-dia">Día</label>
+              <select id="sel-dia" class="campo">
+                <option>lunes</option><option>martes</option><option>miércoles</option>
+                <option>jueves</option><option selected>viernes</option>
+                <option>sábado</option><option>domingo</option>
+              </select>
+            </div>
+            <div>
+              <label class="etiqueta" for="inp-hora">Hora</label>
+              <input type="time" id="inp-hora" value="10:00" class="campo">
+            </div>
+          </div>
+
+          <div id="prog-actual" class="mt-4 text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg p-3 leading-relaxed">
+            Sin tarea programada.
+          </div>
+
+          <div class="mt-4 flex gap-2">
+            <button onclick="guardarProgramacion()"
+                    class="flex-1 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2 rounded-lg flex items-center justify-center gap-2">
+              <i data-lucide="save" class="w-4 h-4"></i> Guardar
+            </button>
+            <button id="btn-desactivar" onclick="borrarProgramacion()"
+                    class="hidden text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50">
+              Desactivar
+            </button>
+          </div>
+        </div>
+
+        <!-- Ayuda rápida -->
+        <details class="group bg-white rounded-xl border border-slate-200 shadow-suave">
+          <summary class="list-none cursor-pointer px-5 py-4 flex items-center justify-between text-sm font-semibold">
+            <span class="flex items-center gap-2"><i data-lucide="life-buoy" class="w-4 h-4 text-slate-400"></i> Cómo funciona</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition group-open:rotate-180"></i>
+          </summary>
+          <ol class="px-5 pb-5 space-y-3 text-xs text-slate-600 leading-relaxed">
+            <li class="flex gap-3"><span class="w-5 h-5 shrink-0 rounded-full bg-marca-50 text-marca-700 font-bold flex items-center justify-center text-[10px]">1</span>
+              <span>Pulsa <b>Iniciar sesión</b> y entra a mano en la ventana de Chromium (solo la primera vez).</span></li>
+            <li class="flex gap-3"><span class="w-5 h-5 shrink-0 rounded-full bg-marca-50 text-marca-700 font-bold flex items-center justify-center text-[10px]">2</span>
+              <span>Al detectar la sesión, tus anuncios se <b>importan automáticamente</b> al panel.</span></li>
+            <li class="flex gap-3"><span class="w-5 h-5 shrink-0 rounded-full bg-marca-50 text-marca-700 font-bold flex items-center justify-center text-[10px]">3</span>
+              <span>Selecciona anuncios y pulsa <b>Renovar</b>, o deja activa la tarea semanal. Renovar = <b>borrar el anuncio y volver a subirlo idéntico</b> (mismos datos y fotos en el mismo orden); el enlace/ID cambia.</span></li>
+            <li class="flex gap-3"><span class="w-5 h-5 shrink-0 rounded-full bg-marca-50 text-marca-700 font-bold flex items-center justify-center text-[10px]">4</span>
+              <span>Con varias cuentas, usa el menú de la cabecera: <b>Añadir cuenta</b> y elige día y hora para cada una. Cada cuenta se renueva a su hora, <b>aunque otra esté renovando</b> (hasta 3 a la vez).</span></li>
+          </ol>
+        </details>
+      </aside>
+    </div>
+    </div><!-- /contenido-cuenta -->
+  </main>
+
+  <!-- Pie -->
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-center text-xs text-slate-400">
+    Uso personal y responsable · Respeta los términos de servicio de Wallapop
+  </footer>
+
+  <!-- ======================= CAJÓN: formulario de producto ================ -->
+  <div id="velo-cajon" onclick="cerrarFormulario()" class="velo oculto fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[2px]"></div>
+  <aside id="cajon" class="cerrado fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white shadow-2xl flex flex-col" aria-hidden="true">
+    <div class="h-16 px-6 flex items-center justify-between border-b border-slate-200 shrink-0">
+      <h2 class="font-semibold flex items-center gap-2">
+        <i data-lucide="package-plus" class="w-5 h-5 text-marca-600"></i>
+        <span id="form-titulo">Nuevo producto</span>
+      </h2>
+      <button onclick="cerrarFormulario()" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center" title="Cerrar">
+        <i data-lucide="x" class="w-5 h-5 text-slate-500"></i>
+      </button>
+    </div>
+
+    <form id="form-producto" onsubmit="guardarProducto(event)" class="flex-1 flex flex-col min-h-0">
+      <div class="flex-1 overflow-y-auto scroll-claro px-6 py-5 space-y-4">
+        <input type="hidden" id="f-id">
+
+        <div>
+          <label class="etiqueta" for="f-titulo">Título *</label>
+          <input id="f-titulo" required maxlength="60" class="campo" placeholder='Ej. Bicicleta montaña GW 29"'>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="etiqueta" for="f-precio">Precio (€) *</label>
+            <input id="f-precio" type="number" min="0" step="0.01" required class="campo" placeholder="45.00">
+          </div>
+          <div>
+            <label class="etiqueta" for="f-estado">Estado</label>
+            <select id="f-estado" class="campo">
+              <option>Como nuevo</option>
+              <option selected>Segunda mano</option>
+              <option>Con desperfectos</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="etiqueta" for="f-categoria">Categoría</label>
+          <input id="f-categoria" class="campo" placeholder="Ej. Bicicletas / Electrónica">
+        </div>
+
+        <div>
+          <label class="etiqueta" for="f-descripcion">Descripción</label>
+          <textarea id="f-descripcion" rows="5" class="campo" placeholder="Descripción del anuncio…"></textarea>
+        </div>
+
+        <div>
+          <label class="etiqueta" for="f-url">URL del anuncio en Wallapop <span class="font-normal text-slate-400">(recomendado)</span></label>
+          <input id="f-url" class="campo" placeholder="https://es.wallapop.com/item/…">
+        </div>
+
+        <div>
+          <label class="etiqueta" for="f-imagenes">Imágenes <span class="font-normal text-slate-400">(una ruta o URL por línea)</span></label>
+          <textarea id="f-imagenes" rows="3" class="campo font-mono !text-xs"
+                    placeholder="C:\fotos\bici1.jpg&#10;C:\fotos\bici2.jpg"></textarea>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-lg px-3 py-3 cursor-pointer">
+          <span>
+            <span class="block text-sm font-medium">Renovación automática</span>
+            <span class="block text-xs text-slate-500">Incluir en la tarea semanal programada</span>
+          </span>
+          <span class="interruptor"><input type="checkbox" id="f-activo" checked><span></span></span>
+        </label>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-200 flex gap-2 shrink-0">
+        <button type="button" onclick="cerrarFormulario()"
+                class="px-4 py-2 text-sm font-semibold rounded-lg border border-slate-200 hover:bg-slate-50">
+          Cancelar
+        </button>
+        <button type="submit"
+                class="flex-1 bg-marca-600 hover:bg-marca-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">
+          Guardar producto
+        </button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ============================ DIÁLOGO de confirmación ================= -->
+  <div id="dialogo" class="velo oculto fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 aviso" role="dialog" aria-modal="true">
+      <div class="flex gap-4">
+        <div id="dialogo-icono" class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center"></div>
+        <div class="min-w-0">
+          <h3 id="dialogo-titulo" class="font-semibold"></h3>
+          <p id="dialogo-mensaje" class="text-sm text-slate-600 mt-1.5 leading-relaxed whitespace-pre-line"></p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button id="dialogo-cancelar" class="px-4 py-2 text-sm font-semibold rounded-lg border border-slate-200 hover:bg-slate-50">Cancelar</button>
+        <button id="dialogo-aceptar" class="px-4 py-2 text-sm font-semibold rounded-lg text-white"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== DIÁLOGO: añadir / editar cuenta ================= -->
+  <div id="dialogo-cuenta" class="velo oculto fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <form onsubmit="guardarCuenta(event)" class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 aviso" role="dialog" aria-modal="true">
+      <h3 id="cuenta-titulo" class="font-semibold flex items-center gap-2">
+        <i data-lucide="user-plus" class="w-5 h-5 text-marca-600"></i> <span>Añadir cuenta</span>
+      </h3>
+      <input type="hidden" id="c-id">
+      <div class="mt-4 space-y-4">
+        <div>
+          <label class="etiqueta" for="c-nombre">Nombre</label>
+          <input id="c-nombre" maxlength="40" class="campo" placeholder="Ej. Cuenta personal (opcional)">
+          <p class="mt-1 text-[11px] text-slate-500">Solo para reconocerla en el panel. Si lo dejas vacío se usará el nombre de Wallapop.</p>
+        </div>
+        <div>
+          <label class="etiqueta" for="c-proxy">Proxy <span class="font-normal text-slate-400">(opcional)</span></label>
+          <input id="c-proxy" class="campo font-mono !text-xs" autocomplete="off" placeholder="http://usuario:clave@host:puerto">
+          <p class="mt-1 text-[11px] text-slate-500">Recomendado un proxy distinto por cuenta para que Wallapop no las relacione por la IP.</p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button type="button" onclick="cerrarDialogoCuenta()" class="px-4 py-2 text-sm font-semibold rounded-lg border border-slate-200 hover:bg-slate-50">Cancelar</button>
+        <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg text-white bg-marca-600 hover:bg-marca-700">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Notificaciones -->
+  <div id="avisos" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm"></div>
+
+<!-- ====================================================================== -->
+<!--                             JAVASCRIPT                                 -->
+<!-- ====================================================================== -->
+<script>
+  // Estado local del panel
+  let productos = [];            // listado completo
+  const seleccion = new Set();   // ids marcados con casilla
+  let cuentas = [];              // cuentas de Wallapop del panel
+  let cuentaActual = null;       // id de la cuenta seleccionada
+
+  const $ = (id) => document.getElementById(id);
+  const cuentaSel = () => cuentas.find(c => c.id === cuentaActual) || null;
+
+  // ----------------------------- API helper ----------------------------
+  async function api(ruta, opciones = {}) {
+    const res = await fetch(ruta, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opciones,
+    });
+    if (!res.ok) {
+      let detalle = res.statusText;
+      try { detalle = (await res.json()).detail || detalle; } catch (_) {}
+      throw new Error(detalle);
+    }
+    return res.status === 204 ? null : res.json();
+  }
+
+  // ------------------------ Notificaciones y diálogos --------------------
+  // Sustituyen a alert()/confirm() del navegador.
+  const ESTILOS_AVISO = {
+    exito: { icono: 'circle-check',   color: 'text-marca-600' },
+    error: { icono: 'circle-alert',   color: 'text-rose-600' },
+    info:  { icono: 'info',           color: 'text-sky-600' },
+  };
+
+  function notificar(mensaje, tipo = 'info', titulo = '') {
+    const estilo = ESTILOS_AVISO[tipo] || ESTILOS_AVISO.info;
+    const aviso = document.createElement('div');
+    aviso.className = 'aviso bg-white border border-slate-200 shadow-elevada rounded-xl p-4 flex gap-3 items-start';
+    aviso.innerHTML = `
+      <i data-lucide="${estilo.icono}" class="w-5 h-5 shrink-0 ${estilo.color}"></i>
+      <div class="flex-1 min-w-0 text-sm">
+        ${titulo ? `<p class="font-semibold">${escapeHtml(titulo)}</p>` : ''}
+        <p class="text-slate-600 leading-snug whitespace-pre-line">${escapeHtml(mensaje)}</p>
+      </div>
+      <button class="text-slate-400 hover:text-slate-600" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>`;
+    aviso.querySelector('button').onclick = () => aviso.remove();
+    $('avisos').appendChild(aviso);
+    lucide.createIcons();
+    setTimeout(() => aviso.remove(), tipo === 'error' ? 9000 : 6000);
+  }
+
+  function confirmar({ titulo, mensaje, textoAceptar = 'Aceptar', peligro = false }) {
+    return new Promise(resolver => {
+      $('dialogo-titulo').textContent = titulo;
+      $('dialogo-mensaje').textContent = mensaje;
+      $('dialogo-aceptar').textContent = textoAceptar;
+      $('dialogo-aceptar').className = 'px-4 py-2 text-sm font-semibold rounded-lg text-white ' +
+        (peligro ? 'bg-rose-600 hover:bg-rose-700' : 'bg-marca-600 hover:bg-marca-700');
+      $('dialogo-icono').className = 'w-10 h-10 rounded-full shrink-0 flex items-center justify-center ' +
+        (peligro ? 'bg-rose-50 text-rose-600' : 'bg-marca-50 text-marca-600');
+      $('dialogo-icono').innerHTML = `<i data-lucide="${peligro ? 'triangle-alert' : 'rotate-cw'}" class="w-5 h-5"></i>`;
+      lucide.createIcons();
+      $('dialogo').classList.remove('oculto');
+
+      const cerrar = (valor) => {
+        $('dialogo').classList.add('oculto');
+        document.removeEventListener('keydown', teclas);
+        resolver(valor);
+      };
+      const teclas = (e) => { if (e.key === 'Escape') cerrar(false); };
+      document.addEventListener('keydown', teclas);
+      $('dialogo-aceptar').onclick = () => cerrar(true);
+      $('dialogo-cancelar').onclick = () => cerrar(false);
+      $('dialogo').onclick = (e) => { if (e.target === $('dialogo')) cerrar(false); };
+      $('dialogo-aceptar').focus();
+    });
+  }
+
+  // ----------------------------- Utilidades ----------------------------
+  function escapeHtml(texto) {
+    return String(texto ?? '').replace(/[&<>"']/g,
+      c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // Fechas de SQLite ("YYYY-MM-DD HH:MM:SS", hora local) → objeto Date.
+  function leerFecha(texto) {
+    if (!texto) return null;
+    const d = new Date(String(texto).replace(' ', 'T'));
+    return isNaN(d) ? null : d;
+  }
+
+  function haceCuanto(fecha) {
+    if (!fecha) return 'nunca';
+    const min = Math.round((Date.now() - fecha) / 60000);
+    if (min < 1) return 'ahora mismo';
+    if (min < 60) return `hace ${min} min`;
+    const h = Math.round(min / 60);
+    if (h < 24) return `hace ${h} h`;
+    const dias = Math.round(h / 24);
+    return dias === 1 ? 'ayer' : `hace ${dias} días`;
+  }
+
+  const formatoPrecio = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+
+  // ----------------------------- Productos -----------------------------
+  async function cargarProductos() {
+    if (cuentaActual === null) { productos = []; seleccion.clear(); pintarProductos(); return; }
+    const id = cuentaActual;
+    try {
+      const lista = await api(`/api/productos?cuenta_id=${id}`);
+      if (id !== cuentaActual) return;   // el usuario cambió de cuenta mientras tanto
+      productos = lista;
+      // Limpiamos selecciones de productos que ya no existen
+      [...seleccion].forEach(id => {
+        if (!productos.some(p => p.id === id)) seleccion.delete(id);
+      });
+      pintarProductos();
+    } catch (e) {
+      console.error('Error cargando productos:', e);
+    }
+  }
+
+  function pintarMetricas() {
+    const semana = Date.now() - 7 * 864e5;
+    $('m-total').textContent = productos.length;
+    $('m-activos').textContent = productos.filter(p => p.activo).length;
+    $('m-recientes').textContent = productos.filter(p => {
+      const f = leerFecha(p.fecha_ultima_renovacion);
+      return f && f.getTime() >= semana;
+    }).length;
+  }
+
+  function pintarProductos() {
+    const contenedor = $('lista-productos');
+    const filtro = $('buscador').value.trim().toLowerCase();
+    const visibles = filtro
+      ? productos.filter(p => [p.titulo, p.categoria, p.descripcion].some(t => (t || '').toLowerCase().includes(filtro)))
+      : productos;
+
+    $('vacio').classList.toggle('hidden', productos.length > 0);
+    $('sin-resultados').classList.toggle('hidden', !(productos.length > 0 && visibles.length === 0));
+    contenedor.innerHTML = '';
+
+    for (const p of visibles) {
+      const marcado = seleccion.has(p.id);
+      // Los anuncios importados traen la foto en una URL https; los manuales,
+      // en una ruta local. Soportamos ambos casos.
+      const foto = (p.imagenes && p.imagenes.length) ? p.imagenes[0] : '';
+      const esUrl = /^https?:\/\//i.test(foto);
+      const nFotos = (p.imagenes || []).length;
+      const img = foto
+        ? `<img src="${esUrl ? escapeHtml(foto) : 'file:///' + escapeHtml(foto.replace(/\\/g, '/'))}" alt=""
+                class="absolute inset-0 w-full h-full object-cover" loading="lazy" onerror="this.style.display='none'">`
+        : '';
+      const renovado = leerFecha(p.fecha_ultima_renovacion);
+      const url = /^https?:\/\//i.test(p.url_anuncio || '') ? p.url_anuncio : '';
+
+      const tarjeta = document.createElement('article');
+      tarjeta.className = `tarjeta group bg-white rounded-xl border border-slate-200 shadow-suave overflow-hidden flex flex-col ${marcado ? 'seleccionada' : ''}`;
+      tarjeta.innerHTML = `
+        <div class="relative aspect-[4/3] bg-slate-100 flex items-center justify-center text-slate-300">
+          <i data-lucide="image" class="w-8 h-8"></i>
+          ${img}
+          <label class="absolute top-2.5 left-2.5 w-7 h-7 rounded-lg bg-white/95 shadow-suave flex items-center justify-center cursor-pointer" title="Seleccionar">
+            <input type="checkbox" ${marcado ? 'checked' : ''}
+                   onchange="alternarSeleccion(${p.id}, this.checked)"
+                   class="w-4 h-4 accent-marca-600 cursor-pointer">
+          </label>
+          <span class="absolute top-2.5 right-2.5 text-[10px] uppercase tracking-wide font-bold px-2 py-1 rounded-md shadow-suave ${p.activo ? 'bg-marca-600 text-white' : 'bg-white/95 text-slate-500'}">
+            ${p.activo ? 'Activo' : 'Pausado'}
+          </span>
+          ${p.reservado ? `<span class="absolute bottom-2.5 left-2.5 text-[10px] uppercase tracking-wide font-bold px-2 py-1 rounded-md shadow-suave bg-amber-400 text-amber-950" title="Reservado en Wallapop: no se renueva ni se borra">Reservado</span>` : ''}
+          ${nFotos > 1 ? `<span class="absolute bottom-2.5 right-2.5 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-900/70 text-white flex items-center gap-1"><i data-lucide="images" class="w-3 h-3"></i>${nFotos}</span>` : ''}
+        </div>
+
+        <div class="p-4 flex-1 flex flex-col">
+          <h3 class="font-semibold text-sm leading-snug line-clamp-2" title="${escapeHtml(p.titulo)}">${escapeHtml(p.titulo)}</h3>
+
+          <div class="mt-2 flex items-center gap-1">
+            <input type="number" min="0" step="0.01" value="${Number(p.precio).toFixed(2)}"
+                   onchange="cambiarPrecio(${p.id}, this.value)" title="Cambiar precio"
+                   oninput="this.style.width = Math.max(this.value.length, 2) + 'ch'"
+                   style="width:${Number(p.precio).toFixed(2).length}ch; box-sizing:content-box"
+                   class="sin-flechas text-lg font-bold text-slate-900 bg-transparent border border-transparent hover:border-slate-200 focus:border-marca-500 focus:ring-2 focus:ring-marca-200 rounded-md px-1.5 -ml-1.5 py-0.5 outline-none tabular-nums">
+            <span class="text-lg font-bold text-slate-900">€</span>
+          </div>
+
+          <div class="mt-2 flex flex-wrap gap-1 text-[11px]">
+            ${p.wallapop_id ? `<span class="bg-marca-50 text-marca-700 font-medium px-2 py-0.5 rounded-md">Wallapop</span>` : ''}
+            ${p.categoria ? `<span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">${escapeHtml(p.categoria)}</span>` : ''}
+            ${p.estado ? `<span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">${escapeHtml(p.estado)}</span>` : ''}
+          </div>
+
+          <p class="mt-3 text-[11px] text-slate-400 flex items-center gap-1" title="${escapeHtml(p.fecha_ultima_renovacion || '')}">
+            <i data-lucide="clock" class="w-3 h-3"></i> Renovado ${haceCuanto(renovado)}
+          </p>
+
+          <div class="mt-auto pt-3 flex items-center gap-1.5">
+            <button onclick="renovarUno(${p.id})"
+                    class="flex-1 text-xs font-semibold bg-marca-50 text-marca-700 hover:bg-marca-100 px-2 py-2 rounded-lg flex items-center justify-center gap-1.5">
+              <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Renovar
+            </button>
+            ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" title="Ver en Wallapop"
+                       class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center">
+                       <i data-lucide="external-link" class="w-4 h-4"></i></a>` : ''}
+            <button onclick="editarProducto(${p.id})" title="Editar"
+                    class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button onclick="eliminarProducto(${p.id})" title="Borrar del panel"
+                    class="w-8 h-8 rounded-lg hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>`;
+      contenedor.appendChild(tarjeta);
+    }
+    actualizarContador();
+    pintarMetricas();
+    lucide.createIcons();
+  }
+
+  function alternarSeleccion(id, marcado) {
+    marcado ? seleccion.add(id) : seleccion.delete(id);
+    pintarProductos();
+  }
+
+  function marcarTodos(marcado) {
+    seleccion.clear();
+    if (marcado) productos.forEach(p => seleccion.add(p.id));
+    pintarProductos();
+  }
+
+  function actualizarContador() {
+    const n = seleccion.size;
+    $('contador').textContent = n === 1 ? '1 seleccionado' : `${n} seleccionados`;
+    $('contador').className = 'text-xs font-medium px-2 py-0.5 rounded-full ' +
+      (n ? 'bg-marca-50 text-marca-700' : 'bg-slate-100 text-slate-500');
+    const chk = $('chk-todos');
+    chk.checked = productos.length > 0 && n === productos.length;
+    chk.indeterminate = n > 0 && n < productos.length;
+  }
+
+  // ----------------------------- Renovación ----------------------------
+  async function renovarSeleccionados() {
+    if (seleccion.size === 0) return notificar('Selecciona al menos un anuncio.', 'info');
+    const n = seleccion.size;
+    const ok = await confirmar({
+      titulo: `Renovar ${n} anuncio${n === 1 ? '' : 's'}`,
+      mensaje: 'Se BORRARÁ cada anuncio y se volverá a subir IDÉNTICO (mismos datos y fotos en el mismo orden), ' +
+               'con la pausa configurada en «Velocidad de renovación» entre anuncios. Tarda un rato: no cierres el navegador.',
+      textoAceptar: 'Renovar ahora',
+    });
+    if (!ok) return;
+    try {
+      await api('/api/renovar', { method: 'POST', body: JSON.stringify({ ids: [...seleccion] }) });
+      notificar('Puedes seguir el progreso en el panel de actividad.', 'exito', 'Renovación lanzada');
+      consultarEstado();
+    } catch (e) { notificar(e.message, 'error', 'No se pudo lanzar'); }
+  }
+
+  async function renovarUno(id) {
+    const p = productos.find(x => x.id === id);
+    const ok = await confirmar({
+      titulo: 'Renovar anuncio',
+      mensaje: `«${p ? p.titulo : 'Este anuncio'}» se borrará y se volverá a subir idéntico (mismos datos y fotos en el mismo orden).`,
+      textoAceptar: 'Renovar ahora',
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/renovar/${id}`, { method: 'POST' });
+      notificar('Puedes seguir el progreso en el panel de actividad.', 'exito', 'Renovación lanzada');
+      consultarEstado();
+    } catch (e) { notificar(e.message, 'error', 'No se pudo lanzar'); }
+  }
+
+  async function iniciarSesion() {
+    const c = cuentaSel();
+    if (!c) return abrirDialogoCuenta();
+    try {
+      await api(`/api/cuentas/${c.id}/sesion`, { method: 'POST' });
+      notificar('Inicia sesión en Wallapop a mano en la ventana de Chromium; las cookies quedarán guardadas.\n' +
+                'NO la cierres: se cerrará sola cuando el bot detecte el login.', 'info', `Ventana de login abierta · ${c.nombre}`);
+      consultarEstado();
+      // El propio servidor lee la cuenta al terminar el login (reutilizando la
+      // misma ventana), así que aquí solo esperamos a que acabe y recargamos.
+      esperarFinLogin(c.id);
+    } catch (e) { notificar(e.message, 'error', 'No se pudo abrir'); }
+  }
+
+  async function esperarFinLogin(id) {
+    // Sondeo SOLO de /api/estado (nunca del navegador ni de la cuenta), para no
+    // interferir con la ventana de login que el usuario está usando.
+    for (let i = 0; i < 240; i++) {
+      await new Promise(r => setTimeout(r, 5000));
+      try {
+        const est = await api(`/api/estado?cuenta_id=${id}`);
+        if (!est.en_curso) break;
+      } catch (_) { break; }
+    }
+    await cargarCuentas();                                // refresca el nombre y la sesión
+    if (cuentaActual === id) await cargarProductos();     // el servidor ha importado los anuncios
+  }
+
+  // ----------------------- Cuentas de Wallapop -------------------------
+  // Cada cuenta tiene su propia sesión, sus anuncios y su programación semanal.
+  //   * Al cerrar sesión de una cuenta, el servidor BORRA solo SUS anuncios del panel.
+  //   * Al iniciar sesión (o pulsar «Actualizar»), el servidor IMPORTA
+  //     automáticamente los anuncios: no hay que pulsar nada.
+
+  function alternarMenuCuenta(evento) {
+    evento.stopPropagation();
+    $('menu-cuenta').classList.toggle('hidden');
+  }
+  function cerrarMenuCuenta() { $('menu-cuenta').classList.add('hidden'); }
+  document.addEventListener('click', (e) => {
+    if (!$('menu-cuenta').contains(e.target)) cerrarMenuCuenta();
+  });
+
+  // La última cuenta elegida se recuerda en este navegador (si se puede).
+  function recordarCuenta(id) { try { localStorage.setItem('cuentaActual', String(id)); } catch (_) {} }
+  function cuentaRecordada() { try { return parseInt(localStorage.getItem('cuentaActual'), 10); } catch (_) { return NaN; } }
+
+  function inicialDe(nombre) { return escapeHtml((String(nombre || '').trim().charAt(0) || '?').toUpperCase()); }
+
+  async function cargarCuentas() {
+    try {
+      cuentas = await api('/api/cuentas');
+    } catch (e) {
+      console.error('No se pudieron leer las cuentas:', e);
+      cuentas = [];
+    }
+    if (!cuentas.some(c => c.id === cuentaActual)) {
+      const recordada = cuentaRecordada();
+      const elegida = cuentas.find(c => c.id === recordada) || cuentas[0];
+      cuentaActual = elegida ? elegida.id : null;
+    }
+    pintarCuentas();
+  }
+
+  function etiquetaEstadoCuenta(c) {
+    if (c.en_cola) return { texto: 'En cola', clase: 'bg-amber-50 text-amber-700' };
+    if (c.en_curso) {
+      const texto = c.modo === 'login' ? 'Sesión…' : c.modo === 'lectura' ? 'Leyendo…' : 'Renovando';
+      return { texto, clase: 'bg-amber-50 text-amber-700 pulso' };
+    }
+    if (!c.conectada) return { texto: 'Sin sesión', clase: 'bg-slate-100 text-slate-500' };
+    return null;
+  }
+
+  function pintarCuentas() {
+    const sel = cuentaSel();
+    $('sin-cuentas').classList.toggle('hidden', cuentas.length > 0);
+    $('contenido-cuenta').classList.toggle('hidden', cuentas.length === 0);
+    $('acciones-cuenta').classList.toggle('hidden', !sel);
+
+    // Chip de la cabecera
+    $('chip-cuenta-texto').textContent = sel ? sel.nombre : 'Sin cuentas';
+    $('menu-cuenta-nombre').textContent = sel ? sel.nombre : '—';
+    $('avatar-cuenta').className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ' +
+      (sel ? (sel.conectada ? 'bg-gradient-to-br from-marca-400 to-marca-700 text-white' : 'bg-amber-100 text-amber-700')
+           : 'bg-slate-100 text-slate-400');
+    $('avatar-cuenta').innerHTML = sel ? inicialDe(sel.nombre) : '<i data-lucide="user" class="w-4 h-4"></i>';
+    // Punto ámbar si OTRA cuenta está trabajando
+    $('chip-cuenta-punto').classList.toggle('hidden', !cuentas.some(c => c.en_curso && c.id !== cuentaActual));
+    $('banner-sesion').classList.toggle('hidden', !sel || sel.conectada);
+    if (sel) $('banner-sesion-texto').textContent =
+      `«${sel.nombre}» no tiene sesión iniciada. Inicia sesión para importar sus anuncios automáticamente.`;
+
+    // Lista del menú
+    $('lista-cuentas').innerHTML = cuentas.length ? cuentas.map(c => {
+      const activa = c.id === cuentaActual;
+      const et = etiquetaEstadoCuenta(c);
+      const prog = c.programacion && c.programacion.activa ? ` · ${escapeHtml(c.programacion.dia)} ${escapeHtml(c.programacion.hora)}` : '';
+      return `
+        <button onclick="seleccionarCuenta(${c.id})"
+                class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left hover:bg-slate-50 ${activa ? 'bg-marca-50' : ''}">
+          <span class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${c.conectada ? 'bg-gradient-to-br from-marca-400 to-marca-700 text-white' : 'bg-slate-100 text-slate-500'}">${inicialDe(c.nombre)}</span>
+          <span class="flex-1 min-w-0">
+            <span class="block text-sm font-medium truncate">${escapeHtml(c.nombre)}</span>
+            <span class="block text-[11px] text-slate-500 truncate">${c.n_productos} anuncio${c.n_productos === 1 ? '' : 's'}${prog}</span>
+          </span>
+          ${et ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${et.clase}">${et.texto}</span>` : ''}
+          ${activa ? '<i data-lucide="check" class="w-4 h-4 text-marca-600 shrink-0"></i>' : ''}
+        </button>`;
+    }).join('') : '<p class="px-3 py-2 text-xs text-slate-500">Todavía no hay cuentas.</p>';
+
+    pintarProgramacion();
+    lucide.createIcons();
+  }
+
+  function seleccionarCuenta(id) {
+    if (id === cuentaActual) { cerrarMenuCuenta(); return; }
+    cuentaActual = id;
+    recordarCuenta(id);
+    seleccion.clear();
+    $('buscador').value = '';
+    cerrarMenuCuenta();
+    pintarCuentas();
+    cargarProductos();
+    consultarEstado();
+  }
+
+  let refrescandoCuenta = false;
+
+  async function refrescarCuenta() {
+    const c = cuentaSel();
+    if (!c || refrescandoCuenta) return;
+    refrescandoCuenta = true;
+    $('chip-cuenta-texto').textContent = 'Actualizando…';
+    $('chip-cuenta').classList.add('pulso');
+    try {
+      const datos = await api(`/api/cuentas/${c.id}/refrescar`, { method: 'POST' });
+      await cargarCuentas();
+      if (cuentaActual === c.id) await cargarProductos();   // el servidor ya ha importado los anuncios
+      notificar(`${(datos.anuncios || []).length} anuncio(s) leídos de Wallapop.`, 'exito', `Cuenta actualizada · ${c.nombre}`);
+    } catch (e) {
+      notificar(e.message, 'error', 'No se pudo actualizar');
+      await cargarCuentas();
+    } finally {
+      $('chip-cuenta').classList.remove('pulso');
+      refrescandoCuenta = false;
+    }
+  }
+
+  async function cerrarSesionCuenta() {
+    const c = cuentaSel();
+    if (!c) return;
+    const ok = await confirmar({
+      titulo: 'Cerrar sesión',
+      mensaje: `Se cerrará la sesión de Wallapop de «${c.nombre}» y se quitarán SUS anuncios del panel.\n\n` +
+               'Las demás cuentas no se tocan. Después podrás iniciar sesión de nuevo (con la misma u otra cuenta de Wallapop) en este hueco.',
+      textoAceptar: 'Cerrar sesión',
+      peligro: true,
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/cuentas/${c.id}/cerrar-sesion`, { method: 'POST' });
+      await cargarCuentas();
+      await cargarProductos();   // el servidor ha vaciado los anuncios de esta cuenta
+      notificar('Pulsa «Iniciar sesión» para volver a conectarla.', 'exito', 'Sesión cerrada');
+      consultarEstado();
+    } catch (e) { notificar(e.message, 'error', 'No se pudo cerrar la sesión'); }
+  }
+
+  async function eliminarCuenta() {
+    const c = cuentaSel();
+    if (!c) return;
+    const ok = await confirmar({
+      titulo: 'Eliminar cuenta',
+      mensaje: `Se eliminará «${c.nombre}» del panel con sus anuncios, su programación y su sesión guardada en este equipo.\n\n` +
+               'No se borra nada en Wallapop.',
+      textoAceptar: 'Eliminar cuenta',
+      peligro: true,
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/cuentas/${c.id}`, { method: 'DELETE' });
+      cuentaActual = null;
+      await cargarCuentas();
+      await cargarProductos();
+      notificar(`«${c.nombre}» se ha quitado del panel.`, 'exito', 'Cuenta eliminada');
+    } catch (e) { notificar(e.message, 'error', 'No se pudo eliminar'); }
+  }
+
+  // Diálogo para añadir o editar una cuenta (nombre y proxy)
+  function abrirDialogoCuenta(id = null) {
+    const c = id !== null ? cuentas.find(x => x.id === id) : null;
+    $('c-id').value = c ? c.id : '';
+    $('c-nombre').value = c ? c.nombre : '';
+    $('c-proxy').value = c ? c.proxy : '';
+    $('cuenta-titulo').querySelector('span').textContent = c ? 'Editar cuenta' : 'Añadir cuenta';
+    $('dialogo-cuenta').classList.remove('oculto');
+    setTimeout(() => $('c-nombre').focus(), 100);
+  }
+
+  function cerrarDialogoCuenta() { $('dialogo-cuenta').classList.add('oculto'); }
+
+  $('dialogo-cuenta').addEventListener('click', (e) => { if (e.target === $('dialogo-cuenta')) cerrarDialogoCuenta(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('dialogo-cuenta').classList.contains('oculto')) cerrarDialogoCuenta();
+  });
+
+  async function guardarCuenta(evento) {
+    evento.preventDefault();
+    const id = $('c-id').value;
+    const datos = { nombre: $('c-nombre').value.trim(), proxy: $('c-proxy').value.trim() };
+    try {
+      if (id) {
+        await api(`/api/cuentas/${id}`, { method: 'PUT', body: JSON.stringify(datos) });
+        cerrarDialogoCuenta();
+        await cargarCuentas();
+        notificar('Los cambios se aplicarán la próxima vez que se abra el navegador de esta cuenta.', 'exito', 'Cuenta actualizada');
+      } else {
+        const nueva = await api('/api/cuentas', { method: 'POST', body: JSON.stringify(datos) });
+        cerrarDialogoCuenta();
+        cuentaActual = nueva.id;
+        recordarCuenta(nueva.id);
+        seleccion.clear();
+        await cargarCuentas();
+        await cargarProductos();
+        notificar('Pulsa «Iniciar sesión» para conectarla con Wallapop.', 'exito', 'Cuenta añadida');
+      }
+    } catch (e) { notificar(e.message, 'error', 'No se pudo guardar la cuenta'); }
+  }
+
+  // ----------------------------- Formulario ----------------------------
+  function abrirFormulario() {
+    $('form-titulo').textContent = 'Nuevo producto';
+    ['f-id','f-titulo','f-precio','f-categoria','f-descripcion','f-url','f-imagenes'].forEach(id => $(id).value = '');
+    $('f-activo').checked = true;
+    $('f-estado').value = 'Segunda mano';
+    mostrarFormulario();
+  }
+
+  function cerrarFormulario() {
+    $('cajon').classList.add('cerrado');
+    $('cajon').setAttribute('aria-hidden', 'true');
+    $('velo-cajon').classList.add('oculto');
+  }
+
+  function mostrarFormulario() {
+    $('cajon').classList.remove('cerrado');
+    $('cajon').setAttribute('aria-hidden', 'false');
+    $('velo-cajon').classList.remove('oculto');
+    setTimeout(() => $('f-titulo').focus(), 150);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('cajon').classList.contains('cerrado')) cerrarFormulario();
+  });
+
+  function editarProducto(id) {
+    const p = productos.find(x => x.id === id);
+    if (!p) { notificar('No encontré ese producto en el panel. Actualiza la página.', 'error'); return; }
+    $('form-titulo').textContent = 'Editar producto';
+    $('f-id').value = p.id;
+    $('f-titulo').value = p.titulo;
+    $('f-precio').value = p.precio;
+    $('f-categoria').value = p.categoria || '';
+    $('f-descripcion').value = p.descripcion || '';
+    $('f-url').value = p.url_anuncio || '';
+    $('f-imagenes').value = (p.imagenes || []).join('\n');
+    $('f-estado').value = p.estado || 'Segunda mano';
+    $('f-activo').checked = !!p.activo;
+    mostrarFormulario();
+  }
+
+  async function guardarProducto(evento) {
+    evento.preventDefault();
+    const id = $('f-id').value;
+    const datos = {
+      titulo: $('f-titulo').value.trim(),
+      precio: parseFloat($('f-precio').value || 0),
+      categoria: $('f-categoria').value.trim(),
+      descripcion: $('f-descripcion').value.trim(),
+      url_anuncio: $('f-url').value.trim(),
+      estado: $('f-estado').value,
+      imagenes: $('f-imagenes').value.split('\n').map(s => s.trim()).filter(Boolean),
+      activo: $('f-activo').checked ? 1 : 0,
+    };
+    if (!id) datos.cuenta_id = cuentaActual;   // un producto nuevo pertenece a la cuenta seleccionada
+    try {
+      if (id) await api(`/api/productos/${id}`, { method: 'PUT', body: JSON.stringify(datos) });
+      else    await api('/api/productos',        { method: 'POST', body: JSON.stringify(datos) });
+      cerrarFormulario();
+      await cargarProductos();
+      notificar(datos.titulo, 'exito', id ? 'Producto actualizado' : 'Producto creado');
+    } catch (e) { notificar(e.message, 'error', 'Error al guardar'); }
+  }
+
+  async function eliminarProducto(id) {
+    const p = productos.find(x => x.id === id);
+    const ok = await confirmar({
+      titulo: 'Eliminar del panel',
+      mensaje: `¿Eliminar «${p ? p.titulo : 'este producto'}» del listado?`,
+      textoAceptar: 'Eliminar',
+      peligro: true,
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/productos/${id}`, { method: 'DELETE' });
+      await cargarProductos();
+      notificar('El producto se ha quitado del panel.', 'exito', 'Eliminado');
+    } catch (e) { notificar(e.message, 'error', 'Error'); }
+  }
+
+  async function cambiarPrecio(id, valor) {
+    const precio = parseFloat(valor);
+    if (isNaN(precio) || precio < 0) return;
+    try {
+      await api(`/api/productos/${id}`, { method: 'PUT', body: JSON.stringify({ precio }) });
+      const p = productos.find(x => x.id === id);
+      if (p) p.precio = precio;
+      notificar(`Nuevo precio: ${formatoPrecio.format(precio)}`, 'exito', 'Precio actualizado');
+    } catch (e) { notificar(e.message, 'error', 'No se pudo cambiar el precio'); }
+  }
+
+  // -------------------------- Velocidad (pausa entre anuncios) ---------
+  async function cargarEspera() {
+    try {
+      const r = await api('/api/espera');
+      $('sel-espera').value = r.actual;
+      const op = r.opciones[r.actual];
+      const chip = $('espera-chip');
+      if (op) chip.textContent = `${op.min.toString().replace('.', ',')}-${op.max.toString().replace('.', ',')} min`;
+    } catch (_) { /* sin problema: queda la "Rápida" por defecto */ }
+  }
+
+  async function guardarEspera() {
+    const valor = $('sel-espera').value;
+    try {
+      const r = await api('/api/espera', { method: 'POST', body: JSON.stringify({ espera: valor }) });
+      const op = (await api('/api/espera')).opciones[valor];
+      $('espera-chip').textContent = op ? `${op.min.toString().replace('.', ',')}-${op.max.toString().replace('.', ',')} min` : '—';
+      notificar('La próxima renovación usará esta pausa entre anuncios.', 'exito', 'Velocidad guardada');
+    } catch (e) { notificar(e.message, 'error', 'No se pudo guardar'); }
+  }
+
+  // -------------------------- Programación -----------------------------
+  // Cada cuenta tiene su propio día y hora: saltan de forma independiente.
+  let progMostradaDe = null;   // cuenta cuyo día/hora está volcado en los campos
+
+  function textoFecha(iso) {
+    return new Date(iso).toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
+  // La programación viaja dentro de cada cuenta (GET /api/cuentas).
+  async function cargarProgramacion() { await cargarCuentas(); }
+
+  function pintarProgramacion() {
+    const sel = cuentaSel();
+    const prog = sel ? sel.programacion : null;
+    const chip = $('prog-chip');
+    $('prog-cuenta').textContent = sel ? `· ${sel.nombre}` : '';
+
+    // Próxima renovación de TODAS las cuentas (la más cercana)
+    const proximas = cuentas
+      .filter(c => c.programacion && c.programacion.proxima_ejecucion)
+      .sort((a, b) => new Date(a.programacion.proxima_ejecucion) - new Date(b.programacion.proxima_ejecucion));
+    const textoProxima = proximas.length
+      ? textoFecha(proximas[0].programacion.proxima_ejecucion) + (cuentas.length > 1 ? ` · ${proximas[0].nombre}` : '')
+      : 'Sin programar';
+    $('m-proxima').textContent = textoProxima;
+    $('m-proxima').title = textoProxima;
+
+    // Los campos solo se rellenan al cambiar de cuenta (no pisan lo que se está escribiendo)
+    if (sel && progMostradaDe !== sel.id) {
+      progMostradaDe = sel.id;
+      $('sel-dia').value = prog && prog.activa ? prog.dia : 'viernes';
+      $('inp-hora').value = prog && prog.activa ? prog.hora : '10:00';
+    }
+
+    if (prog && prog.activa) {
+      const proxima = prog.proxima_ejecucion ? textoFecha(prog.proxima_ejecucion) : '—';
+      $('prog-actual').innerHTML =
+        `<div class="flex items-center gap-2"><i data-lucide="repeat" class="w-3.5 h-3.5 text-marca-600"></i>` +
+        `Cada <b class="mx-0.5">${escapeHtml(prog.dia)}</b> a las <b class="ml-0.5">${escapeHtml(prog.hora)}</b></div>` +
+        `<div class="flex items-center gap-2 mt-1"><i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>Próxima: ${escapeHtml(proxima)}</div>`;
+      chip.textContent = 'Activa';
+      chip.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-marca-50 text-marca-700';
+      $('btn-desactivar').classList.remove('hidden');
+    } else {
+      $('prog-actual').textContent = 'Sin tarea programada. Elige día y hora y pulsa Guardar.';
+      chip.textContent = 'Inactiva';
+      chip.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+      $('btn-desactivar').classList.add('hidden');
+    }
+  }
+
+  async function guardarProgramacion() {
+    const c = cuentaSel();
+    if (!c) return;
+    const dia = $('sel-dia').value, hora = $('inp-hora').value;
+    try {
+      await api(`/api/cuentas/${c.id}/programacion`, { method: 'POST', body: JSON.stringify({ dia, hora }) });
+      await cargarCuentas();
+      notificar(`«${c.nombre}»: cada ${dia} a las ${hora}.`, 'exito', 'Programación guardada');
+    } catch (e) { notificar(e.message, 'error', 'Error'); }
+  }
+
+  async function borrarProgramacion() {
+    const c = cuentaSel();
+    if (!c) return;
+    try {
+      await api(`/api/cuentas/${c.id}/programacion`, { method: 'DELETE' });
+      await cargarCuentas();
+      notificar(`«${c.nombre}» ya no se renovará sola.`, 'info', 'Tarea desactivada');
+    } catch (e) { notificar(e.message, 'error', 'Error'); }
+  }
+
+  // ---------------------------- Estado/Progreso -------------------------
+  let consultando = false;
+
+  async function cancelarRenovacion() {
+    const boton = $('btn-cancelar');
+    if (boton.disabled) return;
+    boton.disabled = true;
+    boton.classList.add('opacity-50');
+    try {
+      await api(`/api/cuentas/${cuentaActual}/renovacion/cancelar`, { method: 'POST' });
+      notificar(
+        'El anuncio en curso terminará con sus garantías y no se pasará al siguiente.',
+        'info', 'Cancelación solicitada'
+      );
+    } catch (e) {
+      notificar(e.message, 'error', 'No se pudo cancelar');
+      boton.disabled = false;
+      boton.classList.remove('opacity-50');
+      return;
+    }
+    await consultarEstado();
+  }
+
+  function colorLinea(m) {
+    if (/✘|ERROR|Traceback|^\s{4}/.test(m)) return 'text-rose-400';
+    if (/⚠/.test(m)) return 'text-amber-300';
+    if (/✔|completad/i.test(m)) return 'text-emerald-400';
+    return '';
+  }
+
+  async function consultarEstado() {
+    if (consultando) return;
+    consultando = true;
+    const id = cuentaActual;
+    try {
+      const est = await api(id === null ? '/api/estado' : `/api/estado?cuenta_id=${id}`);
+
+      // Resumen de todas las cuentas: insignias del selector y estado global
+      let cambiaron = false;
+      for (const c of cuentas) {
+        const r = (est.cuentas || {})[c.id] || { en_curso: false, en_cola: false, modo: null };
+        if (c.en_curso !== r.en_curso || c.en_cola !== r.en_cola || c.modo !== r.modo) {
+          Object.assign(c, { en_curso: r.en_curso, en_cola: r.en_cola, modo: r.modo });
+          cambiaron = true;
+        }
+      }
+      if (cambiaron) pintarCuentas();
+      const ocupadas = cuentas.filter(c => c.en_curso).length;
+      const chip = $('chip-estado');
+      const textoGlobal = ocupadas === 0 ? 'En reposo'
+        : ocupadas > 1 ? `${ocupadas} cuentas activas`
+        : (cuentas.find(c => c.en_curso).modo === 'login' ? 'Inicio de sesión' : 'Renovando…');
+      chip.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${ocupadas ? 'bg-amber-500 pulso' : 'bg-marca-500'}"></span> ${textoGlobal}`;
+      chip.className = 'hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ' +
+        (ocupadas ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600');
+
+      if (id === null) return;   // sin cuenta seleccionada no hay actividad que mostrar
+
+      // A partir de aquí: la cuenta seleccionada
+      const activo = est.en_curso;
+      $('panel-progreso').classList.toggle('hidden', !(est.total > 0) || (!activo && !est.ultima_ejecucion));
+      $('btn-renovar').disabled = activo;
+
+      const texto = est.en_cola ? 'En cola'
+        : activo ? (est.modo === 'login' ? 'Inicio de sesión' : est.modo === 'lectura' ? 'Leyendo anuncios' : 'Renovando…')
+        : 'En reposo';
+      $('actividad-chip').textContent = texto;
+      $('actividad-chip').className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full ' +
+        (activo ? 'bg-amber-50 text-amber-700 pulso' : 'bg-slate-100 text-slate-500');
+
+      // Barra de progreso
+      const cancelando = !!(activo && est.cancelar_solicitado);
+      $('btn-cancelar').disabled = cancelando;
+      $('cancelar-aviso').classList.toggle('hidden', !cancelando);
+      if (est.total > 0) {
+        const pct = Math.round((est.completados / est.total) * 100);
+        $('barra-progreso').style.width = pct + '%';
+        $('progreso-numero').textContent = `${est.completados} / ${est.total}`;
+        $('progreso-texto').textContent = cancelando
+          ? 'Cancelando tras el anuncio en curso…'
+          : est.en_cola
+            ? 'Esperando turno: hay otras cuentas renovando…'
+            : (est.actual
+              ? `Renovando: ${est.actual}`
+              : (activo ? 'Espera entre anuncios…' : (est.cancelado ? 'Última ejecución cancelada' : 'Última ejecución finalizada')));
+      }
+
+      // Botón Cancelar: solo durante renovaciones (no en login ni lectura)
+      const puedeCancelar = activo && est.modo !== 'login' && est.modo !== 'lectura';
+      $('btn-cancelar').classList.toggle('hidden', !puedeCancelar);
+      if (!puedeCancelar) $('cancelar-aviso').classList.add('hidden');
+      if (!activo) {
+        $('btn-cancelar').disabled = false;
+        $('btn-cancelar').classList.remove('opacity-50');
+      }
+
+      // Errores de la última ejecución
+      const errores = est.errores || [];
+      $('lista-errores').classList.toggle('hidden', errores.length === 0);
+      $('lista-errores').innerHTML =
+        `<p class="font-semibold">${errores.length} error${errores.length === 1 ? '' : 'es'}</p>` +
+        errores.slice(-5).map(e => `<p><b>${escapeHtml(e.titulo)}:</b> ${escapeHtml(e.error)}</p>`).join('');
+
+      // Registro de eventos (solo se re-pinta si cambia, para no perder el scroll)
+      const reg = $('registros');
+      const mensajes = est.mensajes || [];
+      const html = mensajes.length
+        ? mensajes.slice(-40).map(m => `<div class="${colorLinea(m)} whitespace-pre-wrap break-words">${escapeHtml(m)}</div>`).join('')
+        : '<div class="text-slate-500">Sin actividad todavía.</div>';
+      if (reg.innerHTML !== html) {
+        const alFinal = reg.scrollHeight - reg.scrollTop - reg.clientHeight < 30;
+        reg.innerHTML = html;
+        if (alFinal) reg.scrollTop = reg.scrollHeight;
+      }
+    } catch (e) {
+      console.error('No se pudo consultar el estado:', e);
+    } finally {
+      consultando = false;
+    }
+  }
+
+  // ------------------------------- Inicio ------------------------------
+  (async function iniciar() {
+    lucide.createIcons();
+    await cargarCuentas();
+    await Promise.all([cargarProductos(), consultarEstado(), cargarEspera()]);
+    $('registros').scrollTop = $('registros').scrollHeight;
+    setInterval(consultarEstado, 3000);   // sondeo del progreso
+    setInterval(cargarCuentas, 30000);    // refresca programaciones y nº de anuncios
+    setInterval(cargarProductos, 30000);  // refresca fechas de renovación
+    // La sesión de cada cuenta NO se sondea automáticamente: leerla abre Chromium y
+    // competiría con la ventana de login. Se actualiza al pulsar «Actualizar» o al hacer login.
+  })();
+</script>
+</body>
+</html>

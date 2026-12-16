@@ -1,0 +1,26 @@
+# ---- Python ----
+__pycache__/
+*.pyc
+
+# ---- Entorno virtual ----
+venv/
+
+# ---- Perfil de navegación del bot (sesión/cookies de Wallapop: NO versionar) ----
+perfil_wallapop/
+perfiles/
+
+# ---- Capturas y salidas de los scripts de diagnóstico ----
+*.png
+diagnostico_envio_salida.txt
+
+# ---- Volcados de datos de prueba ----
+dump_*.json
+item_dump.json
+item_json_*.json
+
+# ---- Variables de entorno ----
+.env
+
+# ---- Datos locales (anuncios, cuentas y cachés): NO versionar ----
+*.db
+.cache_categorias.json

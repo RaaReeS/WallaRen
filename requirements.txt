@@ -1,0 +1,19 @@
+# Wallapop Renovador - Dependencias del proyecto
+# Python 3.10 o superior recomendado
+
+# --- Servidor web y API ---
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+
+# --- Programación de tareas (cron job semanal) ---
+apscheduler>=3.10.4
+
+# --- Automatización del navegador (versión asíncrona) ---
+playwright>=1.44.0
+
+# --- Validación de datos ---
+pydantic>=2.7.0
+
+# NOTA: después de instalar estas dependencias ejecuta también:
+#   playwright install chromium
+# para descargar el navegador Chromium que usa el bot.
