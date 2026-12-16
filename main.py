@@ -1,5 +1,5 @@
 """
-main.py — Servidor FastAPI de la aplicación "Wallapop Renovador".
+main.py — Servidor FastAPI de la aplicación "WallaRen".
 
 Funciones:
   * Varias cuentas de Wallapop, cada una con su perfil de Chromium, su proxy
@@ -606,7 +606,7 @@ async def _arranque(aplicacion: FastAPI):
 
 
 app = FastAPI(
-    title="Wallapop Renovador",
+    title="WallaRen",
     description="API para renovar anuncios de Wallapop de forma semanal, con varias cuentas.",
     version="2.0.0",
     lifespan=_arranque,

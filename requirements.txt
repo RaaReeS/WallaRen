@@ -1,4 +1,4 @@
-# Wallapop Renovador - Dependencias del proyecto
+# WallaRen - Dependencias del proyecto
 # Python 3.10 o superior recomendado
 
 # --- Servidor web y API ---

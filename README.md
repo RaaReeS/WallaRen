@@ -1,260 +1,177 @@
-# 🔄 Wallapop Renovador
+# 🔄 WallaRen
 
-Aplicación web ligera para **renovar anuncios de Wallapop de forma semanal** (o bajo demanda),
-con panel de control, base de datos SQLite y automatización del navegador mediante Playwright.
+Panel web para **programar y ejecutar la renovación de anuncios propios** en Wallapop, con
+varias cuentas, avisos al móvil y automatización del navegador.
 
-Renovar un anuncio = **volver a subirlo idéntico y borrar el original** (mismos datos, mismas
-fotos y en el mismo orden); solo cambia el enlace/ID del anuncio.
+**Python · FastAPI · Playwright · APScheduler · SQLite · Tailwind CSS**
 
-> ⚠️ **Uso responsable**: esta herramienta está pensada para **tus propios anuncios** y uso
-> personal. Respeta los términos de servicio de Wallapop y no la emplees para actividades
-> masivas o automatizadas que afecten a terceros.
-
----
-
-## Capturas
-
-Datos ficticios, solo de demostración.
+> ⚠️ **Proyecto personal, no afiliado a Wallapop.** Automatizar la plataforma puede incumplir
+> sus condiciones de uso y acabar en la suspensión de la cuenta. Úsalo solo con tus propios
+> anuncios y bajo tu responsabilidad.
 
 ![Panel principal](capturas/panel.png)
+
+<details>
+<summary>Más capturas (varias cuentas y vista móvil)</summary>
 
 ![Selector de cuentas](capturas/cuentas.png)
 
 <img src="capturas/movil.png" alt="Vista en el móvil" width="320">
 
-## 📁 Estructura del proyecto
+</details>
 
-```
-wallapop-renovador/
-├── main.py            # Servidor FastAPI + API REST + tarea programada (APScheduler)
-├── database.py        # Capa de persistencia en SQLite (productos y configuración)
-├── bot.py             # Módulo de automatización con Playwright (async) y anti-detección
-├── templates/
-│   └── index.html     # Panel web SPA con Tailwind CSS (CDN)
-├── requirements.txt   # Dependencias Python
-├── productos.db       # Se crea automáticamente al arrancar
-├── perfiles/          # Se crea automáticamente: un perfil de navegador (cookies) por cuenta
-└── perfil_wallapop/   # Perfil de la cuenta original (versión de una sola cuenta), si existe
-```
+*Las capturas usan datos ficticios.*
 
 ---
 
-## 🚀 Instalación paso a paso
+## ✨ Qué hace
 
-### 1. Crear entorno virtual e instalar dependencias
+- **Renovación manual o semanal:** sube una copia idéntica del anuncio y, cuando está
+  confirmada, borra el original.
+- **Varias cuentas:** cada una con su sesión, sus anuncios, su horario y un proxy opcional.
+- **Ejecución simultánea con límite:** cuentas distintas pueden renovar a la vez; una misma
+  cuenta nunca se lanza dos veces.
+- **Avisos por Telegram:** al empezar, al terminar, si caduca la sesión y si una ejecución
+  programada se pierde.
+- **Panel web:** progreso en tiempo real, registro de actividad, cancelación y ritmo
+  configurable.
+
+## 🧠 Decisiones técnicas
+
+| Problema | Solución |
+|---|---|
+| Si falla la resubida, no se puede perder el anuncio | Se **publica antes de borrar**. Como mucho queda un duplicado, que es recuperable |
+| Las fotos a veces se publican en otro orden | Se verifica **por contenido** (firma de luminancia) y se corrige sin volver a subir |
+| Varias cuentas a la vez sin pisarse | Estado, cancelación y perfil de navegador **por cuenta**, más un semáforo global |
+| El programador no sabe qué pasó con el servidor apagado | La próxima ejecución se **guarda en base de datos** y se comprueba al arrancar |
+| Playwright falla con `uvicorn --reload` en Windows | Se ejecuta en un **hilo con su propio bucle de eventos** |
+| Un fallo del aviso no puede romper una renovación | El envío a Telegram **nunca lanza excepciones** |
+
+## 📁 Estructura
+
+```
+WallaRen/
+├── main.py            # Servidor FastAPI, API REST y programación (APScheduler)
+├── bot.py             # Automatización del navegador con Playwright (async)
+├── database.py        # Persistencia en SQLite
+├── notificaciones.py  # Avisos por Telegram (solo biblioteca estándar)
+├── templates/
+│   └── index.html     # Panel web de una sola página con Tailwind CSS
+└── requirements.txt
+```
+
+Al arrancar se crean `productos.db` y, con cada cuenta, su perfil en `perfiles/<id>/`.
+Ninguno de los dos se versiona.
+
+---
+
+## 🚀 Instalación
+
+Requiere Python 3.10 o superior.
 
 **Windows (PowerShell):**
 ```powershell
-cd ruta\a\WallaRen
 py -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 playwright install chromium
+uvicorn main:app --reload
 ```
 
 **Linux / macOS:**
 ```bash
-cd ~/Desktop/wallapop-renovador
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
-```
-
-### 2. Arrancar el servidor
-
-```bash
 uvicorn main:app --reload
 ```
 
-Abre **http://127.0.0.1:8000** en tu navegador: verás el panel de control.
-La documentación interactiva de la API está en **http://127.0.0.1:8000/docs**.
+El panel queda en **http://127.0.0.1:8000** y la documentación de la API en
+**http://127.0.0.1:8000/docs**.
 
----
+> 🔒 El panel **no tiene contraseña**: úsalo solo en tu equipo y no lo expongas a internet.
 
-## 🔑 Primer uso: iniciar sesión y guardar las cookies
+## 🔑 Primer uso
 
-El bot usa un **perfil de navegador persistente** (`perfil_wallapop/`), así que solo
-tienes que iniciar sesión **una única vez**:
+1. En el panel, abre el menú de cuentas (arriba a la derecha) → **«Añadir cuenta»**.
+2. Pulsa **«Iniciar sesión»** y entra **a mano** en la ventana de Chromium que se abre.
+3. Al detectar la sesión, tus anuncios **se importan automáticamente**.
+4. Selecciona anuncios y pulsa **«Renovar seleccionados»**, o programa un día y una hora.
 
-1. En el panel, abre el menú de la cuenta (arriba a la derecha) → **«Añadir cuenta»** y,
-   después, **«Iniciar sesión»**.
-2. Se abrirá una ventana **visible** de Chromium en `es.wallapop.com`.
-3. Inicia sesión **a mano** (correo/contraseña o Google) dentro de esa ventana.
-4. El bot detecta el login, guarda las cookies en `perfil_wallapop/` y cierra la ventana.
-5. En cuanto entra, el panel lee tu cuenta y **te muestra tus anuncios** en
-   «Mis anuncios en Wallapop». Pulsa **«Importar todos a mi panel»** y ya los tienes.
-6. A partir de ese momento, todas las ejecuciones reutilizan la sesión **sin hacer login**.
+La sesión queda guardada en el perfil de la cuenta, así que no hay que repetir el login
+hasta que caduque.
 
-> 💡 Si borras la carpeta `perfil_wallapop/`, tendrás que repetir este paso.
+### Programación
 
-## 👥 Varias cuentas de Wallapop
+- Cada cuenta tiene su día y su hora, con un margen aleatorio de ±5 min.
+- Por defecto renuevan como máximo 3 cuentas a la vez (`WALLAREN_MAX_SIMULTANEAS`). El
+  margen se cambia con `WALLAREN_JITTER` (segundos, `0` = hora exacta).
+- Si la sesión ha caducado en una ejecución programada, esa cuenta se salta y se avisa.
+- El servidor tiene que estar encendido a la hora programada.
 
-El panel admite todas las cuentas que quieras. Cada una tiene **su propio perfil de
-Chromium** (`perfiles/<id>/`, con su sesión), **sus anuncios**, un **proxy opcional** y
-**su propia programación semanal**.
+## 📲 Avisos por Telegram (opcional)
 
-- **Añadir una cuenta:** menú de la cuenta (arriba a la derecha) → **«Añadir cuenta»**
-  → ponle un nombre (y un proxy si quieres) → **«Iniciar sesión»** y entra a mano.
-- **Cambiar de cuenta en el panel:** el mismo menú lista todas las cuentas; el resto
-  del panel (anuncios, programación, actividad) muestra la cuenta seleccionada.
-- **Cada una a su hora:** programa día y hora por cuenta (p. ej. 10:00, 13:00 y 15:00).
-  Cada cuenta salta **a su hora aunque otra esté renovando**; una misma cuenta nunca
-  se lanza dos veces a la vez. Hay un margen aleatorio de ±5 min sobre la hora elegida.
-- **Tope de simultáneas:** por defecto 3 cuentas renovando a la vez (cada una abre su
-  Chromium). Se cambia con la variable de entorno `WALLAREN_MAX_SIMULTANEAS`; el margen
-  aleatorio, con `WALLAREN_JITTER` (segundos, `0` = hora exacta).
-- **Sesión caducada:** en una ejecución programada no hay nadie para iniciar sesión,
-  así que la cuenta se salta y el error queda en su panel de actividad.
-- **Cerrar sesión / Eliminar cuenta:** solo afectan a esa cuenta; las demás no se tocan.
-- Si ya usabas la versión de una sola cuenta, tu sesión (`perfil_wallapop/`), tus
-  anuncios y tu programación se convierten solos en la primera cuenta.
-
-## 📲 Avisos al móvil por Telegram
-
-Cuando empieza una renovación (manual o programada) te llega un aviso `▶`, y cuando
-termina, otro con el resultado: `✔` todo bien, `⚠` con errores, `⏹` cancelada, o `🔑` si la sesión de esa
-cuenta ha caducado y no se ha renovado nada (en ese caso hay que entrar al panel e
-iniciar sesión de nuevo). Es opcional: sin configurar no se envía nada.
-
-También avisa (`⏰`) si una renovación programada **no se llegó a ejecutar** porque el
-servidor estaba apagado (el aviso llega al volver a arrancarlo) o el equipo estuvo
-suspendido más de 4 horas. Solo avisa: no renueva por su cuenta.
-
-1. En Telegram habla con **@BotFather** → `/newbot` → guarda el **token** que te da.
-2. Abre tu bot nuevo, pulsa **Iniciar** y escríbele cualquier cosa.
-3. Copia `.env.example` como `.env` y pega el token en `TELEGRAM_BOT_TOKEN=`.
-4. Obtén tu chat id y pégalo en `TELEGRAM_CHAT_ID=`:
-   ```bash
-   python notificaciones.py --chat-id
-   ```
-5. Reinicia el servidor y comprueba que llega el aviso:
-   ```bash
-   python notificaciones.py
-   ```
-
-> 🔒 `.env` está en `.gitignore`: el token no se sube al repositorio. Quien tenga el
-> token puede escribir con tu bot, así que trátalo como una contraseña. Un fallo al
-> avisar (sin red, token mal puesto…) nunca interrumpe una renovación.
-
-**Cómo obtiene tus anuncios:** reutiliza la API interna que usa la propia web
-(`api/v3/user/items`), enviando el token que Wallapop guarda en la cookie
-`accessToken`. Es la misma información que ves en «mis anuncios», sin escribir nada.
-
-**Cómo renueva un anuncio:** **vuelve a subirlo desde cero, idéntico, y borra el
-original**. En concreto:
-
-1. Lee el anuncio completo por la API interna (`GET /items/{id}`): título,
-   descripción, precio, categoría, estado, marca, envío, ubicación y fotos.
-2. Vuelve a descargar sus fotos de la CDN **en el mismo orden**.
-3. Lo republica con el **asistente web de publicación**, con los **mismos datos**
-   y las **mismas fotos en el mismo orden**. Las fotos se suben **de una en una**
-   (para mantener el orden) y el paso final se rellena en **una sola pasada**
-   (título, descripción, precio, estado y, solo si hace falta, marca),
-   comprobando que no queda ningún obligatorio vacío **antes de publicar**.
-   El **precio que hayas puesto en el panel manda** sobre el del anuncio
-   antiguo (si cambias 35 € → 30 € en el panel, el nuevo sale a 30 €).
-4. **Verifica el orden real de las fotos publicadas.** Wallapop sube todas las
-   fotos en **una sola petición** al pulsar Continuar y a veces intercambia la 1ª
-   y la 2ª. Si el orden no coincide, lo **corrige sin borrar ni resubir**:
-   reproduce lo que hace el editor al guardar, un `PUT /items/{id}` con la lista
-   `pictures` en el orden correcto (`reordenar_fotos_api`). Solo como último
-   recurso reintenta. La comparación de fotos es por **contenido** (firma
-   visual de luminancia), no por el nombre.
-5. **Solo cuando la copia nueva está confirmada, borra el original**
-   (`DELETE /items/{id}`).
-
-> Se publica **antes de borrar** a propósito: si la resubida falla (p. ej. el
-> asistente se atasca), el anuncio original **sigue publicado** y no se pierde
-> nada. Puede aparecer un duplicado momentáneo, pero es recuperable; perder el
-> único ejemplar, no.
-
-El resultado queda **exactamente igual** (mismo título y datos, misma portada y
-mismas fotos en el mismo orden). Lo único que cambia es el **ID/enlace** del
-anuncio, algo normal al volver a subirlo.
-
-> Nota: no se «edita» el anuncio (la vía de editar con el toque ✦ quedó
-> descartada); la renovación siempre es **resubir + borrar**. La única excepción
-> es la corrección del orden de las fotos, que usa el mismo `PUT` del editor
-> pero enviando **los mismos datos** (solo cambia el orden de las fotos).
->
-> Si algún anuncio quedó con las fotos desordenadas, existe
-> `corregir_orden_fotos(id, item_referencia)` en `bot.py` (envoltorio de
-> `reordenar_fotos_api`), que las deja en el orden de `item_referencia`.
-
----
-
-## 🖥 Uso del panel web
-
-| Acción | Cómo |
+| Aviso | Significado |
 |---|---|
-| Ver mis anuncios reales | Al iniciar sesión, el panel **«Mis anuncios en Wallapop»** (columna derecha) los lista automáticamente |
-| Importar sin escribirlos | Botón **«Importar todos a mi panel»** (o elige algunos en el selector) |
-| Cambiar / añadir cuenta | Menú de la cuenta (arriba a la derecha) → elegir una cuenta o **«Añadir cuenta»** |
-| Cerrar sesión de una cuenta | Menú de la cuenta → **«Cerrar sesión»** (borra sus cookies y sus anuncios del panel; las demás cuentas no se tocan) |
-| Refrescar la cuenta | Menú de la cuenta → **«Actualizar anuncios»** relee cuenta y anuncios de Wallapop |
-| Añadir anuncio a mano | Botón **«Nuevo producto»** → rellenar título, precio, URL… |
-| Renovar ahora | Marcar casillas → **«Renovar seleccionados ahora»** (resube y borra cada uno idéntico) |
-| Renovar uno solo | Botón **«Renovar»** en la tarjeta del producto (resube y borra idéntico) |
-| Cambiar el precio | Campo **«Precio (€)»** dentro de cada tarjeta del panel. Ese precio **manda** en la próxima renovación (aunque el anuncio tenga otro) |
-| Activar renovación semanal | Tarjeta **«Programación»** (de la cuenta seleccionada) → día + hora → **Guardar** |
-| Pausar un anuncio | **Editar** → desmarcar «Incluir en la renovación programada» |
-| Ver progreso | Panel de progreso con barra y registro de eventos en tiempo real |
+| `▶` | Empieza una renovación |
+| `✔` | Ha terminado bien |
+| `⚠` | Ha terminado con errores |
+| `⏹` | Se ha cancelado |
+| `🔑` | La sesión ha caducado y no se ha renovado nada |
+| `⏰` | Una ejecución programada no se llegó a hacer |
 
-> 💡 **Importación inteligente:** los anuncios ya importados **no se duplican**
-> (se identifican por su ID de Wallapop). Los anuncios caducados entran como
-> **Pausados** para que no se incluyan en la renovación automática.
+1. En Telegram, habla con **@BotFather** → `/newbot` → guarda el **token**.
+2. Abre tu bot, pulsa **Iniciar** y escríbele cualquier cosa.
+3. Copia `.env.example` como `.env` y pega el token en `TELEGRAM_BOT_TOKEN=`.
+4. Ejecuta `python notificaciones.py --chat-id` y pega el resultado en `.env`.
+5. Comprueba que llega con `python notificaciones.py` y reinicia el servidor.
 
-La programación por defecto sugerida: **viernes a las 10:00** (se puede cambiar a cualquier día/hora).
-La configuración se guarda en SQLite y se **restaura sola** al reiniciar el servidor.
+> El token permite escribir con tu bot: trátalo como una contraseña. `.env` no se versiona.
 
 ---
 
-## 🤖 Medidas anti-detección incluidas
+## ⚙️ Cómo se renueva un anuncio
 
-- Flag `--disable-blink-features=AutomationControlled` y ocultación de `navigator.webdriver`.
-- Perfil persistente con cookies y `user_agent` real (sin login en cada ejecución).
-- Función `esperar_aleatorio(min, max)` con pausas orgánicas entre clics y navegación.
-- Escritura de texto **carácter a carácter** con retardo variable.
-- **Pausa aleatoria** entre la renovación de un anuncio y el siguiente (configurable en «Velocidad de renovación»: de 0,5-1 min a 3-8 min).
-- Un perfil de Chromium y, si quieres, un proxy **distintos por cuenta**.
-- Scroll suave y desplazamientos aleatorios por la página.
+1. Lee el anuncio completo por la API interna que usa la propia web (título, descripción,
+   precio, categoría, estado, marca, envío, ubicación y fotos).
+2. Descarga las fotos **en el mismo orden**.
+3. Lo publica con el asistente web. El **precio del panel manda** sobre el antiguo.
+4. **Verifica el orden de las fotos** publicadas y lo corrige si hace falta.
+5. **Solo con la copia confirmada, borra el original.**
 
----
+El resultado es el mismo anuncio con un enlace nuevo.
+
+## 🔌 API REST
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET/POST` | `/api/cuentas` | Listar o crear cuentas |
+| `PUT/DELETE` | `/api/cuentas/{id}` | Editar o eliminar una cuenta |
+| `POST` | `/api/cuentas/{id}/sesion` | Abrir el navegador para el login manual |
+| `POST` | `/api/cuentas/{id}/refrescar` | Releer e importar sus anuncios |
+| `POST` | `/api/cuentas/{id}/cerrar-sesion` | Cerrar sesión y borrar sus anuncios del panel |
+| `GET/POST/DELETE` | `/api/cuentas/{id}/programacion` | Consultar, crear o borrar la programación |
+| `POST` | `/api/cuentas/{id}/renovacion/cancelar` | Cancelar la renovación en curso |
+| `GET/POST` | `/api/productos` | Listar o crear anuncios |
+| `GET/PUT/DELETE` | `/api/productos/{id}` | Leer, editar o borrar |
+| `POST` | `/api/renovar` · `/api/renovar/{id}` | Renovar varios o uno |
+| `GET` | `/api/estado?cuenta_id=` | Progreso de una cuenta y resumen de todas |
+| `GET/POST` | `/api/espera` | Pausa entre anuncios |
+| `GET` · `POST` | `/api/notificaciones` · `/api/notificaciones/probar` | Estado y prueba de los avisos |
 
 ## 🔧 Solución de problemas
 
 | Problema | Solución |
 |---|---|
-| «No encontré el anuncio en tu cuenta» | El anuncio debe seguir existiendo en tu catálogo de Wallapop. La renovación lee por API (`GET /items/{id}`) y, si Wallapop cambia su HTML o sus endpoints, revisa los selectores del asistente (`step-title`/`step-photo`/`step-category`/`step-listing`) y las constantes `API_*` en `bot.py`. |
-| «Sesión no iniciada» / «La sesión de Wallapop ha caducado» | Selecciona esa cuenta y pulsa **«Iniciar sesión»** en su menú de nuevo (o borra su carpeta en `perfiles/` y repite el login). |
-| No aparecen mis anuncios en el panel | Menú de la cuenta → **«Actualizar anuncios»**. Si sigue vacío, vuelve a iniciar sesión (la sesión puede haber caducado). |
-| Chromium se cierra y se reabre durante el login | Solucionado: el panel ya no abre el navegador por su cuenta mientras haces login. Si te pasa, asegúrate de tener la última versión del código. |
-| La ventana de login se cierra antes de terminar | El bot solo la cierra cuando confirma la sesión contra la API. Si se cerró antes, no cierres tú la ventana: se cerrará sola al terminar. |
-| La API de anuncios da 401/403 | Es la señal de que la sesión caducó: **Cerrar sesión** → **Iniciar sesión** en esa cuenta. |
-| Quiero entrar con otra cuenta de Wallapop | Menú de la cuenta → **«Añadir cuenta»** (o **«Cerrar sesión»** en una existente y volver a **«Iniciar sesión»**). |
-| La tarea programada no dispara | Comprueba que el servidor siga abierto a esa hora (`GET /api/cuentas` muestra la próxima ejecución de cada cuenta). |
-| El navegador no se abre | Ejecuta `playwright install chromium` y comprueba que `WALLAPOP_HEADLESS` no esté activo. |
+| «La sesión de Wallapop ha caducado» o error 401/403 | Selecciona la cuenta y pulsa **«Iniciar sesión»** |
+| No aparecen los anuncios | Menú de la cuenta → **«Actualizar anuncios»** |
+| La tarea programada no se ejecuta | Comprueba que el servidor esté abierto y el equipo sin suspender |
+| El navegador no se abre | Ejecuta `playwright install chromium` y revisa que `WALLAPOP_HEADLESS` no esté activo |
+| Falla la publicación tras un cambio en la web | Revisa los selectores del asistente y las constantes `API_*` de `bot.py` |
 
----
+## 🗺️ Pendiente
 
-## 🔌 Resumen de la API REST
-
-| Método | Ruta | Descripción |
-|---|---|---|
-| `GET/POST` | `/api/cuentas` | Listar cuentas (con su programación y estado) / crear una |
-| `PUT/DELETE` | `/api/cuentas/{id}` | Cambiar nombre o proxy / eliminar la cuenta |
-| `POST` | `/api/cuentas/{id}/sesion` | Abrir el navegador de esa cuenta para login manual |
-| `POST` | `/api/cuentas/{id}/refrescar` | Relee la cuenta y sus anuncios e importa automáticamente |
-| `POST` | `/api/cuentas/{id}/cerrar-sesion` | Cierra sesión y borra los anuncios de ESA cuenta |
-| `GET/POST/DELETE` | `/api/cuentas/{id}/programacion` | Consultar / crear / borrar el cron semanal de la cuenta |
-| `POST` | `/api/cuentas/{id}/renovacion/cancelar` | Cancela la renovación en curso de la cuenta |
-| `GET` | `/api/productos?cuenta_id=` | Listar productos (de una cuenta, o de todas) |
-| `POST` | `/api/productos` | Crear producto (`cuenta_id` indica la cuenta) |
-| `GET/PUT/DELETE` | `/api/productos/{id}` | Leer / editar / borrar |
-| `POST` | `/api/renovar` | Renovar un lote (`{"ids": [1,2,3]}`; se agrupa por cuenta) |
-| `POST` | `/api/renovar/{id}` | Renovar un producto |
-| `GET` | `/api/estado?cuenta_id=` | Progreso de la cuenta indicada + resumen de todas |
-| `GET/POST` | `/api/espera` | Pausa entre anuncios (común a todas las cuentas) |
-| `GET` | `/api/notificaciones` | ¿Están configurados los avisos de Telegram? |
-| `POST` | `/api/notificaciones/probar` | Envía un aviso de prueba a Telegram |
+- Tests automatizados e integración continua.
+- Dividir `bot.py` en módulos.
+- Autenticación en el panel y despliegue con Docker.
