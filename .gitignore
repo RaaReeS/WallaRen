@@ -24,3 +24,6 @@ item_json_*.json
 # ---- Datos locales (anuncios, cuentas y cachés): NO versionar ----
 *.db
 .cache_categorias.json
+
+# Las capturas del README sí se versionan
+!capturas/*.png

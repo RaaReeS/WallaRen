@@ -12,6 +12,16 @@ fotos y en el mismo orden); solo cambia el enlace/ID del anuncio.
 
 ---
 
+## Capturas
+
+Datos ficticios, solo de demostración.
+
+![Panel principal](capturas/panel.png)
+
+![Selector de cuentas](capturas/cuentas.png)
+
+<img src="capturas/movil.png" alt="Vista en el móvil" width="320">
+
 ## 📁 Estructura del proyecto
 
 ```
